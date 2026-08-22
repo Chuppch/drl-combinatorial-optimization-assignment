@@ -1,24 +1,131 @@
-# DRL Combinatorial Optimization Assignment
+# 深度强化学习组合优化作业
 
-Coursework implementations for deep-reinforcement-learning-based combinatorial
-optimization, covering the Minimum Weight Vertex Cover (MWVC) and SVRAP models.
+本仓库用于完成深度强化学习组合优化课程作业，包含 MWVC 和 SVRAP
+两个基线项目。7 道题任选，至少完成 3 道；所有验证均使用小图
+（`n <= 50`）和纯 CPU 环境。
 
-## Repository structure
+## 完成进度
 
-- `MWVC/`: baseline model and coursework tasks 1-6.
-- `SVRAP/`: policy-network and metaheuristic solver for coursework task 7.
+当前已完成 **1 / 7** 道题，距离最低要求还需完成 **2** 道。
 
-The coursework is designed for validation on small graphs (`n <= 50`) using CPU-only
-runs. Each completed task should include the implementation, a focused verification
-script with captured output, and a short explanation of the approach.
+| 题号 | 所属项目 | 任务 | 状态 | 交付记录 |
+|---:|---|---|---|---|
+| 1 | MWVC | 动态节点特征消融 | ✅ 已完成 | [实现、验证与结果](MWVC/TASK1.md) |
+| 2 | MWVC | 修复推理路径的禁忌更新问题 | ⬜ 未开始 | — |
+| 3 | MWVC | 定位并修复 `age` 对象共享问题 | ⬜ 未开始 | — |
+| 4 | MWVC | `train_step` 片段边界的优势迹截断 | ⬜ 未开始 | — |
+| 5 | MWVC | 实现 ER / BA 随机图生成器 | ⬜ 未开始 | — |
+| 6 | MWVC | 多重启采样评估（64×64） | ⬜ 未开始 | — |
+| 7 | SVRAP | 给 REINFORCE 加逐节点 PPO clip | ⬜ 未开始 | — |
 
-## Source provenance
+状态说明：`⬜ 未开始` → `🟡 进行中` → `✅ 已完成`。一道题只有在代码、验证脚本、
+验证输出和简短说明全部齐备后，才标记为已完成。
 
-- MWVC baseline: `https://gitee.com/guoyh1288/drl_-mwvc.git`, based on commit
-  `ad6ed13`.
-- SVRAP baseline: `https://github.com/ivorysillegalss/svrap.git`, based on commit
-  `87e13be`.
+## 题目 1：动态节点特征消融
 
-The upstream repositories are flattened into this coursework repository so that a
-single clone contains all source code. Their nested Git metadata is intentionally not
-tracked.
+状态：**✅ 已完成**
+
+### 任务目标
+
+新增 `ablate_move_zeros` 开关：
+
+- `0`：保留原来的 3 维动态节点特征；
+- `1`：将这 3 维特征全部置零，其余模型输入和网络结构保持不变。
+
+消融逻辑需要同时覆盖添加 Actor、删除 Actor、Critic，以及 PPO 使用的旧策略模型。
+
+### 实现位置
+
+- `MWVC/options.py`：增加 `--ablate_move_zeros {0,1}`，默认值为 `0`；
+- `MWVC/run.py`：将开关传入添加 Actor、删除 Actor 和 Critic；
+- `MWVC/DRL_model/Model_WVC.py`：在统一的动态特征生成位置执行置零；
+- `MWVC/verify_task1_ablation.py`：验证特征张量和新旧模型的开关传播。
+
+置零使用 `torch.zeros_like`，因此消融前后的输入形状始终保持一致，已有 checkpoint
+的参数结构不受影响。旧策略由当前模型深拷贝得到，也会继承同一个消融配置。
+
+### 验证结果
+
+验证环境：Python 3.12.14、PyTorch 2.13.0、PyTorch Geometric 2.8.0.post1、
+Apple arm64 CPU。
+
+```text
+test_flag_reaches_current_and_old_actor_critic_models ... ok
+test_move_features_are_zeroed_without_changing_shape ... ok
+
+Ran 2 tests
+OK
+```
+
+真实张量检查结果：
+
+- 原始与消融后的动态特征形状均为 `(1, 3, 3)`；
+- 原始动态特征包含 5 个非零值；
+- 开启消融后包含 0 个非零值。
+
+小规模对照实验使用 `n_size=20`、`graph_size=4`、`p=0.2`、1 个 epoch、
+2 个训练步骤、2 个评估步骤、CPU 和固定随机种子 `1234`。两组实验除
+`ablate_move_zeros` 外参数完全一致。
+
+| 设置 | 初始验证权重 | 最终平均最优覆盖权重 |
+|---|---:|---:|
+| `ablate_move_zeros=0` | 759.75 | 754.25 |
+| `ablate_move_zeros=1` | 759.75 | 758.25 |
+
+MWVC 的目标值越低越好。本次 smoke experiment 中，消融后的目标值上升 `4.00`
+（约 `0.53%`），初步表明动态特征对模型有帮助。该实验主要用于验证实现与对照路径
+正确；如需形成稳定的性能结论，应增加训练步数并使用多个随机种子重复实验。
+
+运行验证：
+
+```bash
+cd MWVC
+source .venv/bin/activate
+python verify_task1_ablation.py
+```
+
+## 其余题目摘要
+
+### 题目 2：推理路径禁忌更新
+
+定位并修复推理路径上禁忌机制失效的问题，增加 `taboo_fix` 开关：默认 `0`
+保持旧行为，设为 `1` 使用修复后的逻辑。
+
+### 题目 3：`age` 对象共享
+
+历史轨迹中保存的 `age` 与当前搜索状态的 `age` 应为独立数据。定位发生共享的写入点，
+修复历史轨迹被后续状态更新污染的问题。
+
+### 题目 4：分段 GAE
+
+增加 `segment_gae` 开关。在每个搜索片段的最后一步清零 GAE 的 `γλ` 累积项，
+但保留 TD 误差 `δ(t)` 中的下一状态价值 `V(s(t+1))`。
+
+### 题目 5：ER / BA 随机图生成器
+
+实现 ER 和 BA 两种无向随机图，禁止自环和重边，并为每个顶点生成 `[20, 120]`
+区间内的随机整数权重。
+
+### 题目 6：多重启采样评估
+
+将单条 greedy 评估扩展为多重启概率采样，增加 `restart_num`、`sample_batch` 和
+`eval_seed` 参数，并从所有独立轨迹中选择最优解。
+
+### 题目 7：SVRAP 逐节点 PPO clip
+
+在 SVRAP 现有 REINFORCE 训练基础上增加逐节点 PPO clip，保留 Top-K baseline，
+不引入 Critic。
+
+## 仓库结构
+
+- `MWVC/`：MWVC 基线，以及题目 1–6；
+- `SVRAP/`：SVRAP 基线，以及题目 7；
+- `README.md`：所有题目的完成进度和结果摘要；
+- `.gitignore`：本地环境、训练产物和原始题目文件的忽略规则。
+
+## 基线来源
+
+- MWVC：`https://gitee.com/guoyh1288/drl_-mwvc.git`，基于提交 `ad6ed13`；
+- SVRAP：`https://github.com/ivorysillegalss/svrap.git`，基于提交 `87e13be`。
+
+两个上游仓库已被扁平化到本作业仓库中，原有嵌套 Git 元数据不参与跟踪。

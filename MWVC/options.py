@@ -22,6 +22,8 @@ def get_opts(args=None):
     parser.add_argument('--n_heads', type=int, default=4, help='注意力头数')
     parser.add_argument('--input_dim', type=int, default=4, help='静态特征维度数，需要跟encoder里的get_input()保持一致')
     parser.add_argument('--move_dim', type=int, default=3, help='动态特征维度数，需要跟Model_WVC里的get_move_input()保持一致')
+    parser.add_argument('--ablate_move_zeros', type=int, choices=(0, 1), default=0,
+                        help='动态特征消融开关：0保留原始动态特征，1将三个动态特征全部置零')
     parser.add_argument('--embedding_dim', type=int, default=128, help='输入嵌入的维度')
     parser.add_argument('--n_encoder_layers', type=int, default=6, help='编码器层数')
     parser.add_argument('--n_decode_layers', type=int, default=3, help='解码器层数')

@@ -37,15 +37,18 @@ def get_models(opts,load_data):
     input_dim = opts.embedding_dim + opts.move_dim
     add_actor=actor_model(input_dim = input_dim, 
                           feed_forward_hidden = opts.embedding_dim * 2,
-                          hidden_layers = opts.n_decode_layers).to(opts.device)
+                          hidden_layers = opts.n_decode_layers,
+                          ablate_move_zeros = opts.ablate_move_zeros).to(opts.device)
     
     delete_actor=actor_model(input_dim = input_dim,
                              feed_forward_hidden = opts.embedding_dim * 2,
-                             hidden_layers = opts.n_decode_layers).to(opts.device)
+                             hidden_layers = opts.n_decode_layers,
+                             ablate_move_zeros = opts.ablate_move_zeros).to(opts.device)
     
     critic=critic_model(input_dim = input_dim,
                         feed_forward_hidden = opts.embedding_dim * 2,
-                        hidden_layers = opts.n_decode_layers).to(opts.device)
+                        hidden_layers = opts.n_decode_layers,
+                        ablate_move_zeros = opts.ablate_move_zeros).to(opts.device)
     # 加载状态字典，后面这个是预训练后的参数，load_data中的state与当前的state在key上冲突，则覆盖
     if 'models' in load_data:
         models_data=load_data['models']

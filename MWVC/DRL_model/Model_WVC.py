@@ -31,9 +31,11 @@ class actor_model(nn.Module):
     def __init__(self,
                  input_dim,                     # 最终输入到线性层的特征维度（应为节点特征维度的两倍）
                  feed_forward_hidden=None,      # 隐藏层维度列表（若为None，可能使用默认值）
-                 hidden_layers=2):              # 隐藏层数量
+                 hidden_layers=2,               # 隐藏层数量
+                 ablate_move_zeros=False):       # 是否将三个动态特征全部置零
         super().__init__()
         self.input_dim = input_dim
+        self.ablate_move_zeros = bool(ablate_move_zeros)
 
         # 构建多层全连接网络，将特征映射到标量分数（输出维度为1）
         self.linears = multi_Linear(input_dim = input_dim *2, 
@@ -63,7 +65,13 @@ class actor_model(nn.Module):
         
         # 求取动态特征
         with timer.seg('move_emd'):
-            move_emd = get_move_emd(dataset, age, ans, index_batch = index_batch)
+            move_emd = get_move_emd(
+                dataset,
+                age,
+                ans,
+                index_batch=index_batch,
+                ablate_move_zeros=self.ablate_move_zeros,
+            )
         with timer.seg('move_emd_assert'):
             assert (move_emd == move_emd).all(), "move_emd不应包含任何 NaN"
         with timer.seg('actor_fwd_' + tag):
@@ -104,16 +112,23 @@ class critic_model(nn.Module):
     def __init__(self,
                  input_dim,
                  feed_forward_hidden=None,
-                 hidden_layers=2):
+                 hidden_layers=2,
+                 ablate_move_zeros=False):
         super().__init__()
         self.input_dim = input_dim
+        self.ablate_move_zeros = bool(ablate_move_zeros)
         self.linears=multi_Linear(input_dim=input_dim , 
                                   out_dim=1, 
                                   feed_forward_hidden=feed_forward_hidden, 
                                   hidden_layers=hidden_layers)
 
     def forward(self, encoder, dataset, ans, age):
-        move_emd = get_move_emd(dataset, age, ans)
+        move_emd = get_move_emd(
+            dataset,
+            age,
+            ans,
+            ablate_move_zeros=self.ablate_move_zeros,
+        )
         encoder = torch.cat([encoder, move_emd], dim=-1)
         batch_size,node_size,dim=encoder.shape
         assert dim==self.input_dim,"维度不匹配，需要{}，但提供了{}".format(self.input_dim , dim)
@@ -124,7 +139,7 @@ class critic_model(nn.Module):
         
         return self.linears(graph).squeeze()
 
-def get_move_emd(dataset, age, ans, index_batch = None) :
+def get_move_emd(dataset, age, ans, index_batch=None, ablate_move_zeros=False):
     mat = dataset['graphs_matrix']                            #邻接矩阵
     w = dataset['w_norm']
     if index_batch is not None:
@@ -143,6 +158,8 @@ def get_move_emd(dataset, age, ans, index_batch = None) :
     uncover_degree = (mat * (~ ans).unsqueeze(-2)).sum(-1).float()
     dims.append(normalization(uncover_degree / w))
     
-    dims=torch.stack(dims,dim=-1)
+    dims = torch.stack(dims, dim=-1)
+    if ablate_move_zeros:
+        dims = torch.zeros_like(dims)
     return dims
 
