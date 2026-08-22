@@ -22,6 +22,14 @@ ans & (~dataset['ans'])
 
 快照只在修复模式下创建，旧模式的行为与额外开销均保持不变。
 
+### 涉及到的文件以及相关的行数
+
+- `MWVC/options.py:55-56`：定义 `taboo_fix` 兼容开关。
+- `MWVC/utils_MWVC/function.py:119-123`：封装新旧模式的禁忌节点掩码计算。
+- `MWVC/utils_MWVC/function.py:141,176`：读取开关并在推理步开始前保存解快照。
+- `MWVC/utils_MWVC/function.py:245-250`：使用修复后的掩码更新禁忌表。
+- `MWVC/verify_task2_taboo_fix.py:1-64`：题目 2 定向验证脚本。
+
 ## 验证
 
 验证脚本：`verify_task2_taboo_fix.py`。

@@ -36,6 +36,14 @@
 `eval_seed` 同时管理 Python、NumPy、PyTorch CPU / CUDA 随机流，评估结束后
 恢复外部随机状态，避免干扰调用方。
 
+### 涉及到的文件以及相关的行数
+
+- `MWVC/options.py:47-53`：定义 `restart_num`、`sample_batch` 和 `eval_seed`。
+- `MWVC/utils_MWVC/function.py:45-102`：实现分批多重启采样、随机流隔离与最优解聚合。
+- `MWVC/utils_MWVC/function.py:105-115`：安全复制以图 batch 为首维的张量数据。
+- `MWVC/run.py:130-134`：在 `eval_only` 路径调用多重启评估。
+- `MWVC/verify_task6_restart_evaluation.py:1-118`：题目 6 定向验证脚本。
+
 ## 定向验证
 
 `MWVC/verify_task6_restart_evaluation.py` 包含 4 项测试：

@@ -24,6 +24,14 @@
 特征置零使用 `torch.zeros_like`，因此开启消融前后的张量形状完全一致，
 不会改变网络参数结构或影响已有 checkpoint 的加载。
 
+### 涉及到的文件以及相关的行数
+
+- `MWVC/options.py:29-30`：定义 `ablate_move_zeros` 参数。
+- `MWVC/run.py:37-51`：将消融开关传入添加 Actor、删除 Actor 和 Critic。
+- `MWVC/DRL_model/Model_WVC.py:31-74`：Actor 保存开关并传入动态特征生成函数。
+- `MWVC/DRL_model/Model_WVC.py:112-163`：Critic 开关传递以及动态特征统一置零逻辑。
+- `MWVC/verify_task1_ablation.py:1-54`：题目 1 定向验证脚本。
+
 ## 定向验证
 
 验证环境：Python 3.12.14、PyTorch 2.13.0、PyTorch Geometric 2.8.0.post1、

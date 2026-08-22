@@ -32,6 +32,12 @@ train_dataset['age'] = age_temp[-1]
 train_dataset['age'] = clone_current_age(age_temp[-1])
 ```
 
+### 涉及到的文件以及相关的行数
+
+- `MWVC/train.py:17-19`：定义当前 `age` 状态的独立克隆函数。
+- `MWVC/train.py:254-257`：在 `train_step` 结束时回写与历史快照分离的当前状态。
+- `MWVC/verify_task3_age_isolation.py:1-29`：题目 3 存储隔离验证脚本。
+
 ## 验证结果
 
 `MWVC/verify_task3_age_isolation.py` 包含 2 项定向测试：

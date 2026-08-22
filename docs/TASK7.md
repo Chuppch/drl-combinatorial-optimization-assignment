@@ -39,6 +39,14 @@ L_i = -min(r_i A, clip(r_i, 1-ε, 1+ε) A)
 第一次更新时 `r_i=1`，与 REINFORCE surrogate 一致；后续更新仍使用固定的
 旧 log-prob，所以概率比偏离过大时 clip 才会真正生效。
 
+### 涉及到的文件以及相关的行数
+
+- `SVRAP/svrap_solver.py:77-78`：定义 PPO clip 范围和重复更新次数。
+- `SVRAP/svrap_solver.py:291-319`：实现 Top-K rollout baseline 动作与逐节点 PPO 损失。
+- `SVRAP/svrap_solver.py:374-451`：将旧策略采样、Top-K 优势及多轮 clip 更新接入训练循环。
+- `SVRAP/svrap_solver.py:494-502`：保留最终 Top-K 骨干节点构造与成本评估。
+- `SVRAP/verify_task7_ppo_clip.py:1-76`：题目 7 定向验证脚本。
+
 ## Top-K baseline 与无 Critic 约束
 
 原论文的训练章节将 Top-K greedy rollout 定义为 REINFORCE baseline。仓库代码

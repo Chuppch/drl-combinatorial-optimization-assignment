@@ -33,6 +33,14 @@
 片段长度可以因添加节点和启发式删除次数不同而变化，所以边界由每次
 `train_step` 的实际奖励数量动态计算，没有假设每段具有固定长度。
 
+### 涉及到的文件以及相关的行数
+
+- `MWVC/options.py:70-71`：定义 `segment_gae` 开关。
+- `MWVC/train.py:43-89`：收集、传入并在 PPO 更新后重置片段边界。
+- `MWVC/train.py:263-284`：实现可选分段的 GAE 递推函数。
+- `MWVC/train.py:299-331`：将片段边界与开关接入 PPO 损失计算。
+- `MWVC/verify_task4_segment_gae.py:1-68`：题目 4 定向验证脚本。
+
 ## 定向验证
 
 ```text

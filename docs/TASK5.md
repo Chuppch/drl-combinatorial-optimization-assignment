@@ -30,6 +30,16 @@ ER 只在严格下三角区域采样一次，然后镜像到上三角，所以�
 BA 以 `m+1` 个顶点的完全图为种子，每个新顶点根据当前度数分布进行
 无放回采样，因此每个新顶点一定有 `m` 个不同旧邻居。
 
+### 涉及到的文件以及相关的行数
+
+- `MWVC/options.py:19-22`：定义 `graph_type` 和 `ba_m` 参数。
+- `MWVC/utils_MWVC/function.py:327-386`：实现 ER、BA 邻接矩阵及统一数据集生成入口。
+- `MWVC/utils_MWVC/weighting.py:1-18`：统一生成 `[20,120]` 闭区间内的整数权重。
+- `MWVC/run.py:113-117`：验证集生成时传入图类型参数。
+- `MWVC/train.py:29-33`：训练集生成时传入图类型参数。
+- `MWVC/profile_solve.py:74-79`：性能测量生成实例时传入图类型参数。
+- `MWVC/verify_task5_graph_generators.py:1-68`：题目 5 定向验证脚本。
+
 ## 定向验证
 
 `MWVC/verify_task5_graph_generators.py` 包含 5 项测试：
