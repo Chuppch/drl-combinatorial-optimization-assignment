@@ -1,0 +1,46 @@
+# Only these four top-level entries belong to the coursework repository.
+/*
+!/.gitignore
+!/README.md
+!/MWVC/
+!/SVRAP/
+
+# Source documents and local desktop artifacts
+*.pdf
+*.docx
+.DS_Store
+~$*
+
+# Nested repository metadata must never be committed.
+MWVC/.git/
+SVRAP/.git/
+
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Training checkpoints and generated outputs
+outputs/
+*.pt
+*.pth
+
+# C/C++ build artifacts and logs
+SVRAP/app
+SVRAP/app.exe
+SVRAP/*.o
+*.log
+
+# SVRAP generated runtime artifacts
+SVRAP/models/
+SVRAP/attention_probs.csv
+SVRAP/backbone_indices.txt
+SVRAP/experiment_results.csv
+
+# Internal render/QA intermediates
+tmp/
+SVRAP/docs/
+SVRAP/tmp/

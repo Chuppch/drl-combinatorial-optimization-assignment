@@ -1,0 +1,93 @@
+# IDE and Editor
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln
+*.vs/
+.vs/
+
+# Build artifacts
+build/
+bin/
+obj/
+dist/
+*.exe
+*.app
+*.dll
+
+# Compiled object and library files
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.out
+
+# CMake and Make
+CMakeLists.txt.user
+Makefile.user
+cmake_install.cmake
+CMakeCache.txt
+CMakeFiles/
+*.cmake
+
+# Clangd and LSP
+.cache/
+.clangd/
+
+# Temporary and log files
+*.log
+*.tmp
+*.swp
+*.bak
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+dist/
+build/
+*.egg-info/
+.Python
+env/
+venv/
+.env
+*.egg
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Conda environments
+conda-env.yml
+
+# Generated runtime files
+*.csv
+*.txt
+!dataset.txt
+!requirements.txt
+!README.md
+
+# PyTorch model weights (if large, version control optional)
+*.pth
+
+# Node modules (if used)
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# OS specific
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+desktop.ini

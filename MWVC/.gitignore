@@ -1,0 +1,12 @@
+﻿.venv/
+.venv_guo/
+.venv*/
+__pycache__/
+*.pyc
+outputs/
+data/*
+# 例外：固定验证集需进 git，保证本地/服务器字节一致（用 data/* 而非 data/，否则负向规则对被整体排除的目录无效）
+!data/val_er_n100_d10_seed9100.kpl
+.idea/
+*.pt
+.ipynb_checkpoints/
