@@ -68,6 +68,13 @@ def data_restart(dataset, num) :
         dataset_restart[item] = x.repeat(*((num,) + (1,) * (x.dim()-1)))
     return dataset_restart
 
+
+def get_inference_taboo_mask(ans, dataset_ans, ans_before_step, taboo_fix):
+    """Return newly added inference nodes while preserving the legacy path."""
+    if taboo_fix:
+        return ans & (~ans_before_step)
+    return ans & (~dataset_ans)
+
 def validate(models, dataset, opts, is_print=False, timer=None, deterministic=False):
     """
     评估函数：在给定数据集上运行多次优化步骤，更新解并记录最优解。
@@ -84,6 +91,7 @@ def validate(models, dataset, opts, is_print=False, timer=None, deterministic=Fa
         timer = NULL_TIMER
     # 验证时选用确定性贪心或随机采样；不影响 train_step 的训练采样
     select_type = 'greedy' if deterministic else 'sampling'
+    taboo_fix = bool(getattr(opts, 'taboo_fix', 0))
     start_time = time.time()
     timer.begin()                              # 同步 + 启动总计时（禁用时 no-op）
 
@@ -116,6 +124,9 @@ def validate(models, dataset, opts, is_print=False, timer=None, deterministic=Fa
 
     for step in range(opts.eval_num):               # 迭代指定的评估次数
         timer.set_active(step > 0)                  # 丢弃第一步（cudnn/首次调用初始化）
+        # 修复模式下保存本轮修改前的独立快照，用于识别本轮新加入的节点。
+        # 旧模式不克隆，继续保留原先因对象别名导致的禁忌失效行为。
+        ans_before_step = ans.clone() if taboo_fix else None
         # 每隔 log_step 步打印当前历史最优解的平均权重
         # if (step + 1) % opts.log_step == 0 and is_print:
         #     print("第{}步时的平均最优解权重:{}".format(step + 1, dataset['bast_ans_w'].mean()))
@@ -184,7 +195,12 @@ def validate(models, dataset, opts, is_print=False, timer=None, deterministic=Fa
             assert check_MVC(graphs, ans), '该解集不是可行解'
 
             # 更新禁忌表：新加入的节点（当前解中有而初始解中没有）设置禁忌步数
-            taboo = ans & (~dataset['ans'])
+            taboo = get_inference_taboo_mask(
+                ans,
+                dataset['ans'],
+                ans_before_step,
+                taboo_fix,
+            )
             dataset['taboo'] = dataset['taboo'] - 1
             dataset['taboo'][taboo] = opts.taboo_num
             dataset['ans'] = ans
@@ -397,4 +413,3 @@ def get_models_state_dict(models):
 
 def normalization(x, dim=-1):
     return x / (x.max(dim=dim)[0].unsqueeze(dim) + 1e-8)
-    

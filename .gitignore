@@ -1,9 +1,10 @@
-# Only these four top-level entries belong to the coursework repository.
+# Only these intended top-level entries belong to the coursework repository.
 /*
 !/.gitignore
 !/README.md
 !/MWVC/
 !/SVRAP/
+!/docs/
 
 # Source documents and local desktop artifacts
 *.pdf

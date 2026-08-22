@@ -42,6 +42,8 @@ def get_opts(args=None):
     parser.add_argument('--eval_num', type=int, default=4000, help='评估步数')
     parser.add_argument('--ppo_num', type=int, default=4, help='收集几步数据进行一次PPO')
     parser.add_argument('--taboo_num', type=int, default=1, help='禁忌长度')
+    parser.add_argument('--taboo_fix', type=int, choices=(0, 1), default=0,
+                        help='推理路径禁忌更新修复开关：0保持旧行为，1使用修复逻辑')
     parser.add_argument('--updata_old', type=int, default=20, help='更新旧模型的步数')
     parser.add_argument('--step_num', type=int, default=200, help='每轮训练的步数')
     
