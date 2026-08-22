@@ -42,30 +42,77 @@ def ConstructWVC(dataset):
     dataset['w_norm'] = w/w.std(dim = -1, unbiased=False).unsqueeze(-1)
     dataset['node_all'] = (mat.sum(-1)>0)          #非孤立顶点
 
-def validate_restart(models, dataset, opts, is_print=False, restart_num =8, batch= 4):
-    ans_w = None
+def validate_restart(models, dataset, opts, is_print=False):
+    """Evaluate sampled trajectories in batches and retain each graph's best solution."""
+    restart_num = opts.restart_num
+    sample_batch = opts.sample_batch
+    if restart_num < 1 or sample_batch < 1:
+        raise ValueError('restart_num and sample_batch must be positive')
+
+    graph_count = dataset['graphs_matrix'].size(0)
+    best_ans_w = None
+    best_ans = None
     start_time = time.time()
-    for i in range(restart_num) :
-        dataset_restart = data_restart(dataset, batch)
-        ans_w_i = validate(models, dataset_restart, opts)
-        ans_w_i = ans_w_i.view(batch, -1).min(0)[0]
-        if ans_w is None :
-            ans_w = ans_w_i
-        else :
-            mask = ans_w > ans_w_i
-            ans_w[mask] = ans_w_i[mask]
-        dataset_restart = None
 
-        if is_print :
-            print('当前解平均：{}，最优解平均：{}'.format(ans_w_i.mean(), ans_w.mean()))
-    end_time = time.time()
-    return ans_w, end_time - start_time
+    python_rng_state = random.getstate()
+    numpy_rng_state = np.random.get_state()
+    cuda_devices = list(range(torch.cuda.device_count())) if torch.cuda.is_available() else []
+    try:
+        random.seed(opts.eval_seed)
+        np.random.seed(opts.eval_seed)
+        with torch.random.fork_rng(devices=cuda_devices):
+            torch.manual_seed(opts.eval_seed)
+            if torch.cuda.is_available():
+                torch.cuda.manual_seed_all(opts.eval_seed)
 
-def data_restart(dataset, num) :
+            completed = 0
+            while completed < restart_num:
+                current_batch = min(sample_batch, restart_num - completed)
+                dataset_restart = data_restart(dataset, current_batch)
+                sampled_ans_w = validate(
+                    models, dataset_restart, opts, deterministic=False
+                ).view(current_batch, graph_count)
+                sampled_ans = dataset_restart['bast_ans'].view(
+                    current_batch, graph_count, -1
+                )
+
+                batch_best_w, batch_best_idx = sampled_ans_w.min(dim=0)
+                graph_idx = torch.arange(graph_count, device=batch_best_idx.device)
+                batch_best_ans = sampled_ans[batch_best_idx, graph_idx]
+
+                if best_ans_w is None:
+                    best_ans_w = batch_best_w.clone()
+                    best_ans = batch_best_ans.clone()
+                else:
+                    improved = batch_best_w < best_ans_w
+                    best_ans_w[improved] = batch_best_w[improved]
+                    best_ans[improved] = batch_best_ans[improved]
+
+                completed += current_batch
+                if is_print:
+                    print('已完成轨迹：{}/{}，当前最优解平均：{}'.format(
+                        completed, restart_num, best_ans_w.mean()
+                    ))
+    finally:
+        random.setstate(python_rng_state)
+        np.random.set_state(numpy_rng_state)
+
+    dataset['bast_ans_w'] = best_ans_w.clone()
+    dataset['bast_ans'] = best_ans.clone()
+    return best_ans_w, time.time() - start_time
+
+
+def data_restart(dataset, num):
+    """Repeat graph-aligned tensors while ignoring derived tuple/list metadata."""
+    if num < 1:
+        raise ValueError('restart repeat count must be positive')
+
     dataset_restart = {}
-    for item in dataset :
-        x = dataset[item]
-        dataset_restart[item] = x.repeat(*((num,) + (1,) * (x.dim()-1)))
+    graph_count = dataset['graphs_matrix'].size(0)
+    for item, x in dataset.items():
+        if not torch.is_tensor(x) or x.dim() == 0 or x.size(0) != graph_count:
+            continue
+        dataset_restart[item] = x.repeat(*((num,) + (1,) * (x.dim() - 1)))
     return dataset_restart
 
 

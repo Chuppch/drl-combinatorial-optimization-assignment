@@ -44,6 +44,12 @@ def get_opts(args=None):
     parser.add_argument('--debug', action='store_true',
                         help='开启调试模式（torch.autograd.detect_anomaly），会显著拖慢训练，默认关闭')
     parser.add_argument('--eval_num', type=int, default=4000, help='评估步数')
+    parser.add_argument('--restart_num', type=int, default=64,
+                        help='每张图的独立采样轨迹总数')
+    parser.add_argument('--sample_batch', type=int, default=64,
+                        help='多重启评估时每批并行的采样轨迹数')
+    parser.add_argument('--eval_seed', type=int, default=1234,
+                        help='多重启采样评估的随机种子')
     parser.add_argument('--ppo_num', type=int, default=4, help='收集几步数据进行一次PPO')
     parser.add_argument('--taboo_num', type=int, default=1, help='禁忌长度')
     parser.add_argument('--taboo_fix', type=int, choices=(0, 1), default=0,
