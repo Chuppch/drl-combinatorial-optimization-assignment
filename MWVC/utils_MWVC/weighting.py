@@ -1,10 +1,9 @@
-# ER/BA 图节点赋权的唯一来源，消除各生成处 randint 上界漂移
-# （原 generate_graphs 用 (20,120)，data_create 用 (20,100)，此处统一到 (20,120)）。
-# randint 约定：区间 [W_LOW, W_HIGH) 左闭右开，与原 torch.randint(20, 120) 一致。
+# ER/BA 图节点赋权的唯一来源。randint 的上界为开区间，
+# 因此 W_HIGH 设为 121，使题目要求的 [20, 120] 两端都可取。
 # torch/numpy 采用惰性导入：data_create 只需 numpy，不会因此被迫加载 torch。
 
 W_LOW = 20
-W_HIGH = 120
+W_HIGH = 121
 
 
 def sample_weights_torch(shape, device):

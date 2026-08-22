@@ -16,6 +16,10 @@ def get_opts(args=None):
     parser.add_argument('--max_p', type=float, default=0.05, help='边的最大生成概率')
     parser.add_argument('--graph_size', type=int, default=64, help='图的生成数量')
     parser.add_argument('--text_node_size', type=int, default=0, help='测试图的最小结点数')
+    parser.add_argument('--graph_type', choices=('er', 'ba'), default='er',
+                        help='随机图类型：er 为 Erdos-Renyi，ba 为 Barabasi-Albert')
+    parser.add_argument('--ba_m', type=int, default=2,
+                        help='BA 图中每个新顶点连接的旧顶点数')
 
     # 模型参数att_bsz
     parser.add_argument('--model', default='attention', help="模型类型，'attention'（默认）")

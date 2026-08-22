@@ -27,7 +27,10 @@ def train_epoch(models,dataset,optim,opts,epoch,lr_scheduler):
     global actor_losses
 
     start_time = time.time()
-    train_dataset=F.generate_graphs(opts.n_size,opts.min_p,opts.max_p,opts.graph_size)
+    train_dataset=F.generate_graphs(
+        opts.n_size, opts.min_p, opts.max_p, opts.graph_size,
+        graph_type=opts.graph_type, ba_m=opts.ba_m,
+    )
     F.ConstructWVC(train_dataset)
     print('epoch:{}  平均初始解权重：{}'.format(epoch, train_dataset['ans_w'].mean()))
     F.models_train(models)

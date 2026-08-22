@@ -277,15 +277,57 @@ def create_data_tensor(dataset, opts, is_random=True):
 
     return data_tensor,w_tensor, ans_tensor,ans_w_tensor
 
-def generate_graphs(n_size, min_p, max_p, count):
+def generate_er_adjacency(n_size, min_p, max_p, count):
+    """Generate a batch of undirected Erdos-Renyi adjacency matrices."""
+    if n_size < 1 or count < 1:
+        raise ValueError('n_size and count must be positive')
+    if not 0 <= min_p <= max_p <= 1:
+        raise ValueError('ER probabilities must satisfy 0 <= min_p <= max_p <= 1')
+
+    samples = torch.rand((count, n_size, n_size), dtype=torch.float32, device=device)
+    p = torch.rand(count, device=device) * (max_p - min_p) + min_p
+    lower_triangle = torch.tril(
+        torch.ones((n_size, n_size), dtype=torch.bool, device=device),
+        diagonal=-1,
+    )
+    adjacency = (samples < p[:, None, None]) & lower_triangle.unsqueeze(0)
+    return adjacency | adjacency.transpose(1, 2)
+
+
+def generate_ba_adjacency(n_size, m, count):
+    """Generate undirected Barabasi-Albert graphs by preferential attachment."""
+    if n_size < 2 or count < 1:
+        raise ValueError('BA generation requires n_size >= 2 and count >= 1')
+    if not 1 <= m < n_size:
+        raise ValueError('BA parameter m must satisfy 1 <= m < n_size')
+
+    adjacency = torch.zeros(
+        (count, n_size, n_size), dtype=torch.bool, device=device
+    )
+    seed_size = m + 1
+    seed = ~torch.eye(seed_size, dtype=torch.bool, device=device)
+    adjacency[:, :seed_size, :seed_size] = seed
+
+    batch_index = torch.arange(count, device=device)[:, None]
+    for new_node in range(seed_size, n_size):
+        degrees = adjacency[:, :new_node, :new_node].sum(dim=-1).float()
+        targets = torch.multinomial(degrees, num_samples=m, replacement=False)
+        adjacency[batch_index, new_node, targets] = True
+        adjacency[batch_index, targets, new_node] = True
+    return adjacency
+
+
+def generate_graphs(n_size, min_p, max_p, count, graph_type='er', ba_m=2):
     dataset = {}
-    graphs_matrix=torch.rand((count, n_size, n_size), dtype=torch.float32, device=device)
-    p=torch.rand(count, device=device)*(max_p-min_p)+min_p
-    graphs_matrix=graphs_matrix < p.unsqueeze(-1).unsqueeze(-1)
-    mask=~torch.triu(torch.ones((n_size, n_size), device=device)).bool()
-    graphs_matrix=graphs_matrix&mask.unsqueeze(0)
+    graph_type = graph_type.lower()
+    if graph_type == 'er':
+        graphs_matrix = generate_er_adjacency(n_size, min_p, max_p, count)
+    elif graph_type == 'ba':
+        graphs_matrix = generate_ba_adjacency(n_size, ba_m, count)
+    else:
+        raise ValueError("graph_type must be either 'er' or 'ba'")
+
     w = sample_weights_torch((count, n_size), device)
-    graphs_matrix = (graphs_matrix | graphs_matrix.transpose(1, 2))
     e_size = graphs_matrix.sum(-1).sum(-1) / 2  # 对称矩阵每边计两次，除2
     v_size = (graphs_matrix.sum(-1) > 0).sum(-1)  # 此时按行求和=真实度数
     dataset['e_size']=e_size

@@ -72,7 +72,10 @@ def main():
     n = opts.n_size
 
     def make_instance():
-        return F.generate_graphs(n, opts.min_p, opts.max_p, 1)   # 单实例 batch=1
+        return F.generate_graphs(
+            n, opts.min_p, opts.max_p, 1,
+            graph_type=opts.graph_type, ba_m=opts.ba_m,
+        )   # 单实例 batch=1
 
     with torch.no_grad():
         # 预热（整体丢弃，触发 cudnn/cublas 初始化）

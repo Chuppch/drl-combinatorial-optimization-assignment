@@ -111,7 +111,10 @@ def run(opts):
             dataset = json.load(f)
         dataset=F.load_dataset_to_tensor(dataset, opts, is_random=False)
     else:
-        dataset=F.generate_graphs(opts.n_size,opts.min_p,opts.max_p,opts.graph_size)
+        dataset=F.generate_graphs(
+            opts.n_size, opts.min_p, opts.max_p, opts.graph_size,
+            graph_type=opts.graph_type, ba_m=opts.ba_m,
+        )
 
     # 继续上次训练没完成的模型
     if opts.resume:
