@@ -13,6 +13,12 @@ flag = 0
 critic_losses=[]
 actor_losses=[]
 
+
+def clone_current_age(age):
+    """Create current age state whose storage is independent from history."""
+    return age.clone()
+
+
 def train_epoch(models,dataset,optim,opts,epoch,lr_scheduler):
 
     #以下三个变量是用来记录数据的
@@ -239,7 +245,9 @@ def train_step(models, models_old, emd, emd_old, train_dataset, optim, step, opt
     mask = w_temp < train_dataset['bast_ans_w']          # 若当前解优于历史最优，则更新最优解
     train_dataset['bast_ans'][mask] = ans_temp[-1][mask]
     train_dataset['bast_ans_w'][mask] = w_temp[mask]
-    train_dataset['age'] = age_temp[-1]
+    # Keep the mutable current state independent from the trajectory snapshot.
+    # Otherwise the next train_step mutates age_temp[-1] stored in PPO history.
+    train_dataset['age'] = clone_current_age(age_temp[-1])
     
     temp = {'p' :p_temp, 'ans': ans_temp, 'index': index_temp, 'age': age_temp}
     return  reward, temp, p_new,p_old
