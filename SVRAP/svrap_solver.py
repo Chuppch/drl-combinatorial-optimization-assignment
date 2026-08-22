@@ -74,6 +74,8 @@ class SVRAPConfig:
     EMBED_DIM = 128
     N_HEADS = 4
     LR = 1e-4
+    PPO_CLIP_EPS = 0.2
+    PPO_UPDATE_EPOCHS = 4
     # 训练轮数与 Early Stopping 策略
     EPOCHS = 300              # 最大训练轮数上限
     MIN_EPOCHS = 80           # 至少训练这么多轮再考虑提前停止
@@ -285,6 +287,37 @@ class SVRAPNetwork(nn.Module):
         logits = self.head(h)
         return logits
 
+
+def build_topk_route_actions(probs, route_ratio):
+    """Build the deterministic Top-K rollout baseline from route probabilities."""
+    n_nodes = probs.size(-2)
+    k = min(n_nodes, max(2, int(n_nodes * route_ratio)))
+    route_indices = probs[..., 1].topk(k, dim=-1).indices
+    actions = torch.zeros(probs.shape[:-1], dtype=torch.long, device=probs.device)
+    actions.scatter_(-1, route_indices, 1)
+    return actions
+
+
+def nodewise_ppo_loss(new_log_probs, old_log_probs, advantage, clip_eps):
+    """Return node-level PPO clipped loss, ratios, and clipped-node fraction."""
+    if new_log_probs.shape != old_log_probs.shape:
+        raise ValueError('new and old node log-probabilities must have the same shape')
+    if clip_eps <= 0:
+        raise ValueError('clip_eps must be positive')
+
+    advantage_tensor = torch.as_tensor(
+        advantage, dtype=new_log_probs.dtype, device=new_log_probs.device
+    )
+    ratio = torch.exp(new_log_probs - old_log_probs)
+    unclipped = ratio * advantage_tensor
+    clipped_ratio = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps)
+    clipped = clipped_ratio * advantage_tensor
+    loss = -torch.minimum(unclipped, clipped).mean()
+    clip_fraction = (
+        (ratio < 1.0 - clip_eps) | (ratio > 1.0 + clip_eps)
+    ).float().mean()
+    return loss, ratio, clip_fraction
+
 # ==========================================
 # 3. 训练与运行流程 (Training & Workflow)
 # ==========================================
@@ -343,20 +376,28 @@ def run_pipeline(train_model: bool = True, dataset_path: Optional[str] = None):
         # **开始训练**
         optimizer = optim.Adam(model.parameters(), lr=SVRAPConfig.LR)
         print(f"🚀 开始训练: 数据集={env.dataset_name}, 节点数 {env.n_nodes}, 目标: 最小化总成本")
+        print(
+            f"PPO: node-wise clip={SVRAPConfig.PPO_CLIP_EPS}, "
+            f"update_epochs={SVRAPConfig.PPO_UPDATE_EPOCHS}, baseline=Top-K"
+        )
         
-        baseline = 0
         epochs_without_improve = 0
         model.train()
         train_start_time = time.time()
         for epoch in range(SVRAPConfig.EPOCHS):
-            optimizer.zero_grad()
-            # 使用路由和分配成本作为注意力输入特征
-            logits = model(x, route_cost_tensor, alloc_cost_tensor)
-            probs = F.softmax(logits, dim=-1)
-            dist = torch.distributions.Categorical(probs)
-            actions = dist.sample()
+            # 用更新前的策略采样，固定逐节点旧 log-prob 供 PPO ratio 使用。
+            with torch.no_grad():
+                logits = model(x, route_cost_tensor, alloc_cost_tensor)
+                probs = F.softmax(logits, dim=-1)
+                old_dist = torch.distributions.Categorical(probs)
+                actions = old_dist.sample()
+                old_log_probs = old_dist.log_prob(actions)
+                baseline_actions = build_topk_route_actions(
+                    probs, SVRAPConfig.TOP_K_ROUTE_RATIO
+                )
             
             cost = env.evaluate_solution(actions) # actions 已经是 (B, N)
+            baseline_cost = env.evaluate_solution(baseline_actions)
             
             if cost < best_cost:
                 best_cost = cost
@@ -380,15 +421,23 @@ def run_pipeline(train_model: bool = True, dataset_path: Optional[str] = None):
                 epochs_without_improve += 1
             
             reward = -cost
-            if epoch == 0: baseline = reward
-            else: baseline = 0.95 * baseline + 0.05 * reward
-            
-            advantage = reward - baseline
-            log_probs = dist.log_prob(actions)
-            loss = -(log_probs * advantage).mean()
-            
-            loss.backward()
-            optimizer.step()
+            baseline_reward = -baseline_cost
+            advantage = reward - baseline_reward
+
+            # 同一组采样动作执行多次 PPO 更新；ratio 始终按节点计算。
+            for _ in range(SVRAPConfig.PPO_UPDATE_EPOCHS):
+                optimizer.zero_grad()
+                current_logits = model(x, route_cost_tensor, alloc_cost_tensor)
+                current_dist = torch.distributions.Categorical(logits=current_logits)
+                new_log_probs = current_dist.log_prob(actions)
+                loss, ratio, clip_fraction = nodewise_ppo_loss(
+                    new_log_probs,
+                    old_log_probs,
+                    advantage,
+                    SVRAPConfig.PPO_CLIP_EPS,
+                )
+                loss.backward()
+                optimizer.step()
 
             epochs_run = epoch + 1
             
@@ -396,7 +445,12 @@ def run_pipeline(train_model: bool = True, dataset_path: Optional[str] = None):
                 actions_np = actions.squeeze().cpu().numpy()
                 route_count = (actions_np == 1).sum().item()
                 loss_count = (actions_np == 2).sum().item()
-                print(f"Epoch {epoch:04d} | Cost: {cost:.4f} | Best: {best_cost:.4f} | R/L Count: {route_count}/{loss_count}")
+                print(
+                    f"Epoch {epoch:04d} | Cost: {cost:.4f} | "
+                    f"Baseline: {baseline_cost:.4f} | Best: {best_cost:.4f} | "
+                    f"ClipFrac: {clip_fraction.item():.3f} | "
+                    f"R/L Count: {route_count}/{loss_count}"
+                )
 
                 # 简单 Early Stopping: 训练到一定轮数后，如长期无提升则提前停止
                 if (epoch + 1) >= SVRAPConfig.MIN_EPOCHS and \

@@ -6,7 +6,7 @@
 
 ## 完成进度
 
-当前已完成 **6 / 7** 道题，已满足作业的最低完成要求。
+当前已完成 **7 / 7** 道题，全部题目均已完成。
 
 | 题号 | 所属项目 | 任务 | 状态 | 交付记录 |
 |---:|---|---|---|---|
@@ -16,7 +16,7 @@
 | 4 | MWVC | `train_step` 片段边界的优势迹截断 | ✅ 已完成 | [实现、验证与结果](docs/TASK4.md) |
 | 5 | MWVC | 实现 ER / BA 随机图生成器 | ✅ 已完成 | [实现、验证与结果](docs/TASK5.md) |
 | 6 | MWVC | 多重启采样评估（64×64） | ✅ 已完成 | [实现、验证与结果](docs/TASK6.md) |
-| 7 | SVRAP | 给 REINFORCE 加逐节点 PPO clip | ⬜ 未开始 | — |
+| 7 | SVRAP | 给 REINFORCE 加逐节点 PPO clip | ✅ 已完成 | [实现、验证与结果](docs/TASK7.md) |
 
 状态说明：`⬜ 未开始` → `🟡 进行中` → `✅ 已完成`。一道题只有在代码、验证脚本、
 验证输出和简短说明全部齐备后，才标记为已完成。
@@ -141,12 +141,14 @@ CPU 小图 PPO 训练均通过。
 
 详细记录见 [`docs/TASK6.md`](docs/TASK6.md)。
 
-## 未完成题目摘要
+## 题目 7：SVRAP 逐节点 PPO clip
 
-### 题目 7：SVRAP 逐节点 PPO clip
+在 REINFORCE 上增加逐节点概率比和 PPO clip，每批采样执行 4 次更新；
+优势仍由 Top-K greedy rollout baseline 提供，没有引入 Critic。5 项定向测试全部通过，
+51 节点 CPU 短训练中实测 `ClipFrac=0.294`，最优成本为 `65.2787`。
+七道题的 24 项定向与回归测试全部通过。
 
-在 SVRAP 现有 REINFORCE 训练基础上增加逐节点 PPO clip，保留 Top-K baseline，
-不引入 Critic。
+详细记录见 [`docs/TASK7.md`](docs/TASK7.md)。
 
 ## 仓库结构
 
