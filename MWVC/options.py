@@ -57,6 +57,8 @@ def get_opts(args=None):
     parser.add_argument('--resume', help='从之前的检查点文件恢复')
     parser.add_argument('--gamma', type=float, default=0.99, help='奖励折扣因子')
     parser.add_argument('--lam', type=float, default=0.98, help='GAE lambda')
+    parser.add_argument('--segment_gae', type=int, choices=(0, 1), default=0,
+                        help='分段 GAE 开关：0保留跨片段累积，1在每个 train_step 末尾截断 lambda 累积项')
     parser.add_argument('--epsilon', type=float, default=0.2, help='PPO裁剪范围')
     parser.add_argument('--theta', type=float, default=0.15, help='熵系数')
     parser.add_argument('--huber_delta', type=float, default=1.0, help='Huber loss的阈值')

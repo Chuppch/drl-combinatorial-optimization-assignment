@@ -37,6 +37,7 @@ def train_epoch(models,dataset,optim,opts,epoch,lr_scheduler):
     p_new = []
     p_old = []
     actor_idx = []
+    segment_ends = []
     l = 0
     emd =  models['encoder'](train_dataset)
     for i in range(opts.step_num):
@@ -51,6 +52,7 @@ def train_epoch(models,dataset,optim,opts,epoch,lr_scheduler):
         reward_i, temp_i, p_new_i, p_old_i= train_step(models, models_old, emd, emd_old, train_dataset, optim, i+1, opts)
         
         reward += reward_i
+        segment_ends.append(len(reward) - 1)
         for s in ['p', 'ans', 'index', 'age'] :
             temp[s] += temp_i[s]
         p_new += p_new_i
@@ -65,7 +67,8 @@ def train_epoch(models,dataset,optim,opts,epoch,lr_scheduler):
                                     train_dataset, reward, temp['p'], temp['ans'],
                                     torch.cat(p_new, dim=0),   # 将所有步的概率拼接成一维张量
                                     torch.cat(p_old, dim=0),
-                                    temp['index'], temp['age'], actor_idx, opts)
+                                    temp['index'], temp['age'], actor_idx,
+                                    segment_ends, opts)
     
             # ---------- 梯度下降更新模型参数 ----------
             optim.zero_grad()
@@ -80,6 +83,7 @@ def train_epoch(models,dataset,optim,opts,epoch,lr_scheduler):
             p_new = []
             p_old = []
             actor_idx = []
+            segment_ends = []
             l = 0
             emd =  models['encoder'](train_dataset)
         
@@ -252,6 +256,34 @@ def train_step(models, models_old, emd, emd_old, train_dataset, optim, step, opt
     temp = {'p' :p_temp, 'ans': ans_temp, 'index': index_temp, 'age': age_temp}
     return  reward, temp, p_new,p_old
 
+
+def compute_gae_advantages(
+    reward,
+    values_old,
+    gamma,
+    lam,
+    segment_ends=None,
+    segment_gae=False,
+):
+    """Compute GAE, optionally stopping lambda carry-over at segment ends."""
+    T = len(reward)
+    if len(values_old) < T + 1:
+        raise ValueError('values_old must contain T + 1 state values')
+
+    segment_end_set = set(segment_ends or ())
+    advantages = [None] * T
+    gae = torch.zeros_like(values_old[0])
+    for t in reversed(range(T)):
+        # Keep V(s_{t+1}) in delta even when the lambda trace is segmented.
+        delta = reward[t] + gamma * values_old[t + 1] - values_old[t]
+        if segment_gae and t in segment_end_set:
+            gae = delta
+        else:
+            gae = delta + gamma * lam * gae
+        advantages[t] = gae
+    return advantages
+
+
 def compute_ppo_loss(
     emd,                      # 当前状态嵌入，形状 (batch_size, ...)
     critic,                   # 当前critic网络，输入 (emd, ans)
@@ -265,7 +297,8 @@ def compute_ppo_loss(
     p_old,                    # 旧策略下所选动作的概率，形状 (T, batch_size)
     index_temp, 
     age_temp, 
-    actor_idx, 
+    actor_idx,
+    segment_ends,
     opts,                     # 可选配置
 ):
     """
@@ -278,7 +311,6 @@ def compute_ppo_loss(
     theta = opts.theta  # 熵系数
 
     T = len(reward)                 # 轨迹长度
-    batch_size = emd.size(0)
 
     # 1. 计算GAE优势（每个时间步，每个样本）
     # 首先获取所有时间步的旧价值估计
@@ -287,13 +319,14 @@ def compute_ppo_loss(
         v = critic_old(emd_old, dataset, ans_temp[t], age_temp[min(len(age_temp)-1, t)])   # 形状 (batch_size,)
         values_old.append(v)
 
-    advantages = []
-    gae = torch.zeros(batch_size, device=device)
-    for t in reversed(range(T)):
-        # delta = r_t + gamma * V(s_{t+1}) - V(s_t)
-        delta = reward[t] + gamma * values_old[t+1] - values_old[t]
-        gae = delta + gamma * lam * gae
-        advantages.insert(0, gae)               # 按时间顺序存储
+    advantages = compute_gae_advantages(
+        reward,
+        values_old,
+        gamma,
+        lam,
+        segment_ends=segment_ends,
+        segment_gae=bool(getattr(opts, 'segment_gae', 0)),
+    )
 
     # advantages 现在是列表，每个元素形状 (batch_size,)
     # 计算 returns = advantages + values_old（用于critic目标）
