@@ -25,6 +25,7 @@ __pycache__/
 venv/
 
 # Training checkpoints and generated outputs
+data/
 outputs/
 *.pt
 *.pth
